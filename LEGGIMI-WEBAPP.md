@@ -22,7 +22,7 @@ Indirizzo: https://chimeraprinting.github.io/corpolibero/
 
 ## Accesso con Google (Firebase)
 
-1. Console Firebase, progetto `corpo-libero` > Impostazioni progetto > Le tue app > app Web: copia i valori di `firebaseConfig` in `firebase-config.js`, al posto di `DA_COMPILARE`.
+1. Console Firebase, progetto `corpo-libero-dc6cb` (account Chimera Printing) > Impostazioni progetto > Le tue app > app Web: copia i valori di `firebaseConfig` in `firebase-config.js`, al posto di `DA_COMPILARE`.
 2. Authentication > Metodo di accesso: Google attivo.
 3. Authentication > Settings > Domini autorizzati: `chimeraprinting.github.io`.
 4. Firestore Database creato, con queste regole:
