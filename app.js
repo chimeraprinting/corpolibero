@@ -129,8 +129,8 @@ function kcal(e,sets){const n=sets.reduce((a,b)=>a+b,0),sec=e.u==='s'?n:n*e.spr,
 function plan(e,p){
   if(e.k){const inc=p.inc||e.inc;return[...Array(18)].map((_,s)=>{const tm=p.test+(p.goal-p.test)*s/17,[pc,r]=WK[Math.floor(s/3)];return{kg:rnd(tm*pc,inc),sets:[r,r,r],last:r}})}
   const T=p.test,G=p.goal,step=e.u==='s'?5:1,r=v=>Math.max(step,Math.round(v/step)*step);
-  const r0=Math.max(step,T*0.55),r1=Math.max(r0*1.25,G*0.42),out=[];
-  for(let s=0;s<18;s++){const b=r0*Math.pow(r1/r0,s/17);const sets=[1,1.15,0.95,0.9].map(x=>r(b*x));out.push({sets,last:Math.max(sets[1]+step,r(b*1.35))})}
+  const r0=Math.max(step,T*0.4),r1=Math.max(r0*1.5,G*0.41),out=[];
+  for(let s=0;s<18;s++){const b=r0*Math.pow(r1/r0,s/17);const sets=[1,1.3,1,0.9].map(x=>r(b*x));out.push({sets,last:Math.max(sets[1]+step,r(b*1.4))})}
   return out}
 function status(id){const p=S.progs[id];if(!p||!p.test)return{t:'Test iniziale da fare',f:0};
   if(p.done)return{t:'Obiettivo raggiunto',f:1};if(p.day>=18)return{t:'Test finale',f:1};
