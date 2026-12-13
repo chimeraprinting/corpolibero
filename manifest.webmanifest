@@ -1,0 +1,16 @@
+{
+  "name": "Corpo Libero",
+  "short_name": "Corpo Libero",
+  "description": "Programmi di allenamento di 6 settimane, a corpo libero e con i pesi.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
+  "lang": "it",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
