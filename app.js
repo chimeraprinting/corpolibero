@@ -130,7 +130,9 @@ function plan(e,p){
   if(e.k){const inc=p.inc||e.inc;return[...Array(18)].map((_,s)=>{const tm=p.test+(p.goal-p.test)*s/17,[pc,r]=WK[Math.floor(s/3)];return{kg:rnd(tm*pc,inc),sets:[r,r,r],last:r}})}
   const T=p.test,G=p.goal,step=e.u==='s'?5:1,r=v=>Math.max(step,Math.round(v/step)*step);
   const r0=Math.max(step,T*0.4),r1=Math.max(r0*1.5,G*0.41),out=[];
-  for(let s=0;s<18;s++){const b=r0*Math.pow(r1/r0,s/17);const sets=[1,1.3,1,0.9].map(x=>r(b*x));out.push({sets,last:Math.max(sets[1]+step,r(b*1.4))})}
+  // curva lenta all'inizio e piu' ripida verso la fine
+  const f=x=>0.1*x+0.9*x*x;
+  for(let s=0;s<18;s++){const b=r0+(r1-r0)*f(s/17);const sets=[1,1.27,1,0.88].map(x=>r(b*x));out.push({sets,last:Math.max(sets[1]+step,r(b*1.4))})}
   return out}
 function status(id){const p=S.progs[id];if(!p||!p.test)return{t:'Test iniziale da fare',f:0};
   if(p.done)return{t:'Obiettivo raggiunto',f:1};if(p.day>=18)return{t:'Test finale',f:1};
@@ -253,7 +255,7 @@ function drawRun(){
   const top=`<div class="top"><button data-r="quit">${r.q?'Tocca ancora per uscire':'Esci'}</button><b>${e.n}</b></div>`;
   let mid='',act='';
   if(r.ph==='sum'){const k=kcal(e,r.done);mid=`<div class="lab">${r.msg}</div><div class="big">${k.k}</div><div class="lab">kcal stimate · ${r.done.map(v=>fmt(e,v)).join(' · ')}</div>`;act=`<button data-r="close">Fatto</button>`}
-  else if(r.ph==='rest'){mid=`<div class="lab">Recupero</div><div class="big" id="clk">${S.rest}</div><div class="lab">Prossima serie: ${s.kg?s.kg+' kg × ':''}${fmt(e,s.v)}${s.last?'+':''}</div>`;act=`<button data-r="skip">Salta il recupero</button><button class="ghost" data-r="more">+15 secondi</button>`;
+  else if(r.ph==='rest'){const nx=r.list[r.i+1]||s;mid=`<div class="lab">Recupero</div><div class="big" id="clk">${S.rest}</div><div class="lab">Prossima serie: ${nx.kg?nx.kg+' kg × ':''}${fmt(e,nx.v)}${nx.last?'+':''}</div>`;act=`<button data-r="skip">Salta il recupero</button><button class="ghost" data-r="more">+15 secondi</button>`;
     r.end=r.end||Date.now()+S.rest*1000;tick=setInterval(()=>{const left=Math.ceil((r.end-Date.now())/1000),c=$('#clk');if(c)c.textContent=Math.max(0,left);if(left<=3&&left>0&&r.b!==left){r.b=left;beep(1)}if(left<=0){beep(2);nextWork()}},250)}
   else if(e.u==='s'){
     const lab=r.final?(r.testOnly?'Tieni il più possibile':'Test finale · obiettivo '+fmt(e,s.v)):s.last?'Ultima serie · almeno '+fmt(e,s.v):'Serie '+(r.i+1)+' di '+r.list.length;
