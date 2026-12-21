@@ -204,7 +204,7 @@ function vDetail(){
     return`<article class="day${p.done?' done':''}${cur?' cur':''}">${p.done?`<span class="ok">${ICO_OK}</span>`:''}<div class="in"><div class="wk">Test<br>finale</div><div class="sets"><b>${e.k?f.kg+' kg × '+f.r+'+':fmt(e,p.goal)}</b></div></div><button class="go" data-day="18">Inizia</button></article>`})();
   return h+`<div class="days" id="days">${P.map(card).join('')}${fin}</div>
     <div class="arrows"><button data-act="dprev" aria-label="Giorno precedente">‹</button><button data-act="dnext" aria-label="Giorno successivo">›</button></div>
-    <div class="card how"><b>Come si fa</b><br>${e.t}${e.k?'<br><span class="mut small">Prima fai 1-2 serie leggere di riscaldamento.</span>':''}<br><span class="mut small">L'ultima serie con il + si fa al massimo. Recupero: ${S.rest} s.</span></div>`}
+    <div class="card how"><b>Come si fa</b><br>${e.t}${e.k?'<br><span class="mut small">Prima fai 1-2 serie leggere di riscaldamento.</span>':''}<br><span class="mut small">L'ultima serie con il + si fa al massimo. Recupero: ${S.rest} s, +15 s prima della serie più alta, +30 s prima dell'ultima.</span></div>`}
 
 function vStats(){
   const now=new Date(),wk=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-6));
@@ -270,8 +270,8 @@ function drawRun(){
   const top=`<div class="top"><button data-r="quit">${r.q?'Tocca ancora per uscire':'Esci'}</button><b>${e.n}</b></div>`;
   let mid='',act='';
   if(r.ph==='sum'){const k=kcal(e,r.done);mid=`<div class="lab">${r.msg}</div><div class="big">${k.k}</div><div class="lab">kcal stimate · ${r.done.map(v=>fmt(e,v)).join(' · ')}</div>`;act=`<button data-r="close">Fatto</button>`}
-  else if(r.ph==='rest'){const nx=r.list[r.i+1]||s;mid=`<div class="lab">Recupero</div><div class="big" id="clk">${S.rest}</div><div class="lab">Prossima serie: ${nx.kg?nx.kg+' kg × ':''}${fmt(e,nx.v)}${nx.last?'+':''}</div>`;act=`<button data-r="skip">Salta il recupero</button><button class="ghost" data-r="more">+15 secondi</button>`;
-    r.end=r.end||Date.now()+S.rest*1000;tick=setInterval(()=>{const left=Math.ceil((r.end-Date.now())/1000),c=$('#clk');if(c)c.textContent=Math.max(0,left);if(left<=3&&left>0&&r.b!==left){r.b=left;beep(1)}if(left<=0){beep(2);nextWork()}},250)}
+  else if(r.ph==='rest'){const nx=r.list[r.i+1]||s;mid=`<div class="lab">Recupero</div><div class="big" id="clk">${restFor(r)}</div><div class="lab">Prossima serie: ${nx.kg?nx.kg+' kg × ':''}${fmt(e,nx.v)}${nx.last?'+':''}</div>`;act=`<button data-r="skip">Salta il recupero</button><button class="ghost" data-r="more">+15 secondi</button>`;
+    r.end=r.end||Date.now()+restFor(r)*1000;tick=setInterval(()=>{const left=Math.ceil((r.end-Date.now())/1000),c=$('#clk');if(c)c.textContent=Math.max(0,left);if(left<=3&&left>0&&r.b!==left){r.b=left;beep(1)}if(left<=0){beep(2);nextWork()}},250)}
   else if(e.u==='s'){
     const lab=r.final?(r.testOnly?'Tieni il più possibile':'Test finale · obiettivo '+fmt(e,s.v)):s.last?'Ultima serie · almeno '+fmt(e,s.v):'Serie '+(r.i+1)+' di '+r.list.length;
     if(r.ph==='ready'){mid=`<div class="mini">${svgOf(e.id,.5)}</div><div class="lab">${lab}</div><div class="big">${fmt(e,s.v||0)}</div>`;act=`<button data-r="go">Via</button>`}
@@ -281,6 +281,9 @@ function drawRun(){
     mid=`<div class="lab">${lab}</div><div class="step"><button data-r="dn" aria-label="Meno">−</button><div class="big" id="val">${r.val}</div><button data-r="up" aria-label="Più">+</button></div><div class="lab">Segna quante ne hai fatte</div>`;act=`<button data-r="save">Salva</button>`}
   else{mid=`<div class="mini">${svgOf(e.id,.5)}</div><div class="lab">Serie ${r.i+1} di ${r.list.length}${s.kg?' · '+s.kg+' kg':''}</div><div class="big">${s.v}</div><div class="lab">ripetizioni</div>`;act=`<button data-r="ok">Serie fatta</button>`}
   el.innerHTML=top+dots+`<div class="mid">${mid}</div><div class="act">${act}</div>`}
+// recupero: base, +15 s prima della serie piu' alta, +30 s prima dell'ultima
+function restFor(r){const nx=r.list[r.i+1];if(!nx)return S.rest;if(nx.last)return S.rest+30;
+  const norm=r.list.filter(x=>!x.last).map(x=>x.v),mx=Math.max(...norm);return S.rest+(r.i+1===norm.indexOf(mx)&&r.i+1>0?15:0)}
 function setDone(v){const r=R;r.done.push(v);r.t0=0;r.end=0;if(r.i>=r.list.length-1)return finish();r.ph='rest';drawRun()}
 function nextWork(){R.i++;R.end=0;R.ph=R.e.u==='s'?'ready':'work';drawRun()}
 function finish(){
