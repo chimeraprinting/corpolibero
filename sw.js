@@ -1,6 +1,6 @@
 // Corpo Libero, parte offline: il guscio dell'app va in cache all'installazione,
 // cosi' si apre anche senza rete. Le chiamate a Google (accesso e database) non si toccano.
-const CACHE = 'corpolibero-6';
+const CACHE = 'corpolibero-7';
 const GUSCIO = ['./','index.html','style.css','app.js','firebase-config.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

@@ -147,7 +147,8 @@ function plan(e,p){
   const r0=Math.max(step,T*0.4),r1=Math.max(r0*1.5,G*0.41),out=[];
   // curva lenta all'inizio e piu' ripida verso la fine
   const f=x=>0.1*x+0.9*x*x;
-  for(let s=0;s<18;s++){const b=r0+(r1-r0)*f(s/17);const sets=[1,1.27,1,0.88].map(x=>r(b*x));out.push({sets,last:Math.max(sets[1]+step,r(b*1.4))})}
+  for(let s=0;s<18;s++){const b=r0+(r1-r0)*f(s/17);// serie decrescenti: la prima e' la piu' alta, l'ultima la piu' bassa
+    const sets=[1.38,1.3,1,1].map(x=>r(b*x));out.push({sets,last:Math.min(sets[3],r(b*0.92))})}
   return out}
 function status(id){const p=S.progs[id];if(!p||!p.test)return{t:'Test iniziale da fare',f:0};
   if(p.done)return{t:'Obiettivo raggiunto',f:1};if(p.day>=18)return{t:'Test finale',f:1};
@@ -204,7 +205,7 @@ function vDetail(){
     return`<article class="day${p.done?' done':''}${cur?' cur':''}">${p.done?`<span class="ok">${ICO_OK}</span>`:''}<div class="in"><div class="wk">Test<br>finale</div><div class="sets"><b>${e.k?f.kg+' kg × '+f.r+'+':fmt(e,p.goal)}</b></div></div><button class="go" data-day="18">Inizia</button></article>`})();
   return h+`<div class="days" id="days">${P.map(card).join('')}${fin}</div>
     <div class="arrows"><button data-act="dprev" aria-label="Giorno precedente">‹</button><button data-act="dnext" aria-label="Giorno successivo">›</button></div>
-    <div class="card how"><b>Come si fa</b><br>${e.t}${e.k?'<br><span class="mut small">Prima fai 1-2 serie leggere di riscaldamento.</span>':''}<br><span class="mut small">L'ultima serie con il + si fa al massimo. Recupero: ${S.rest} s, +15 s prima della serie più alta, +30 s prima dell'ultima.</span></div>`}
+    <div class="card how"><b>Come si fa</b><br>${e.t}${e.k?'<br><span class="mut small">Prima fai 1-2 serie leggere di riscaldamento.</span>':''}<br><span class="mut small">Le serie scendono: la prima è la più alta. Nell'ultima, con il +, fai almeno quelle (di più se riesci). Recupero: ${S.rest} s, +15 s prima della penultima serie, +30 s prima dell'ultima.</span></div>`}
 
 function vStats(){
   const now=new Date(),wk=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-6));
@@ -282,8 +283,7 @@ function drawRun(){
   else{mid=`<div class="mini">${svgOf(e.id,.5)}</div><div class="lab">Serie ${r.i+1} di ${r.list.length}${s.kg?' · '+s.kg+' kg':''}</div><div class="big">${s.v}</div><div class="lab">ripetizioni</div>`;act=`<button data-r="ok">Serie fatta</button>`}
   el.innerHTML=top+dots+`<div class="mid">${mid}</div><div class="act">${act}</div>`}
 // recupero: base, +15 s prima della serie piu' alta, +30 s prima dell'ultima
-function restFor(r){const nx=r.list[r.i+1];if(!nx)return S.rest;if(nx.last)return S.rest+30;
-  const norm=r.list.filter(x=>!x.last).map(x=>x.v),mx=Math.max(...norm);return S.rest+(r.i+1===norm.indexOf(mx)&&r.i+1>0?15:0)}
+function restFor(r){const n=r.i+1,L=r.list.length;if(n>=L)return S.rest;if(n===L-1)return S.rest+30;if(n===L-2&&L>2)return S.rest+15;return S.rest}
 function setDone(v){const r=R;r.done.push(v);r.t0=0;r.end=0;if(r.i>=r.list.length-1)return finish();r.ph='rest';drawRun()}
 function nextWork(){R.i++;R.end=0;R.ph=R.e.u==='s'?'ready':'work';drawRun()}
 function finish(){
