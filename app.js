@@ -113,6 +113,14 @@ const ex=id=>EX.find(e=>e.id===id);
 const fmt=(e,v)=>e.u==='s'?(v>=60?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):v+'s'):String(v);
 const rnd=(v,i)=>Math.max(i,Math.round(v/i)*i);
 const e1=(kg,r)=>kg*(1+r/30);
+// corpo libero: serie di partenza e di arrivo (decrescenti), in passi da 1 ripetizione o 5 secondi
+const ends=(e,p)=>{const T=+p.test||0,G=+p.goal||T,step=e.u==='s'?5:1,r0=Math.max(step,T*0.4),r1=Math.max(r0*1.5,G*0.41);
+  const mk=b=>{const x=[1.38,1.3,1,1,0.92].map(k=>Math.max(1,Math.round(b*k/step)));x[4]=Math.min(x[3],x[4]);return x};
+  return{a:mk(r0),z:mk(r1),step}};
+// durata in giorni: in media 1,5 ripetizioni in piu' al giorno su tutto l'allenamento (pesi: ritmo del carico)
+const ND=(e,p)=>{const T=+p.test||0,G=+p.goal||T,weeks=n=>Math.min(150,Math.max(18,3*Math.ceil(n/3)));
+  if(e.k)return weeks(3*Math.ceil(Math.max(0,G-T)/Math.max(p.inc||e.inc,T*0.04)));
+  const{a,z}=ends(e,p);return weeks(z.reduce((t,v,i)=>t+v-a[i],0)/1.5+1)};
 const finalW=(e,p)=>{const kg=rnd(p.goal*0.85,p.inc||e.inc);return{kg,r:Math.max(1,Math.ceil(30*(p.goal/kg-1)))}};
 const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 
@@ -142,17 +150,20 @@ function body(){const p=S.profile,w=+p.w,h=+p.h,a=+p.age;if(!(w&&h&&a))return nu
   return{bmr:Math.round(bmr),tdee:Math.round(tdee),tgt:Math.round(tgt),bmi:(w/((h/100)**2)).toFixed(1)}}
 function kcal(e,sets){const n=sets.reduce((a,b)=>a+b,0),sec=e.u==='s'?n:n*e.spr,w=+S.profile.w||70;return{sec:Math.round(sec),k:Math.round(e.met*w*sec/3600*10)/10}}
 function plan(e,p){
-  if(e.k){const inc=p.inc||e.inc;return[...Array(18)].map((_,s)=>{const tm=p.test+(p.goal-p.test)*s/17,[pc,r]=WK[Math.floor(s/3)];return{kg:rnd(tm*pc,inc),sets:[r,r,r],last:r}})}
-  const T=p.test,G=p.goal,step=e.u==='s'?5:1,r=v=>Math.max(step,Math.round(v/step)*step);
-  const r0=Math.max(step,T*0.4),r1=Math.max(r0*1.5,G*0.41),out=[];
-  // curva lenta all'inizio e piu' ripida verso la fine
-  const f=x=>0.1*x+0.9*x*x;
-  for(let s=0;s<18;s++){const b=r0+(r1-r0)*f(s/17);// serie decrescenti: la prima e' la piu' alta, l'ultima la piu' bassa
-    const sets=[1.38,1.3,1,1].map(x=>r(b*x));out.push({sets,last:Math.min(sets[3],r(b*0.92))})}
+  if(e.k){const inc=p.inc||e.inc,N=ND(e,p);return[...Array(N)].map((_,s)=>{const tm=p.test+(p.goal-p.test)*s/(N-1),[pc,r]=WK[Math.floor(s/3)%6];return{kg:rnd(tm*pc,inc),sets:[r,r,r],last:r}})}
+  // ogni giorno sale di 1 solo in una o due serie, a turno; l'ordine resta decrescente
+  const N=ND(e,p),{a,z,step}=ends(e,p),cur=a.slice(),D=z.reduce((t,v,i)=>t+v-a[i],0),out=[];
+  let used=0;
+  for(let s=0;s<N;s++){const t=s/(N-1),up=[];
+    for(let n=Math.round(D*t)-used;n>0;n--){let best=-1,gap=-Infinity;
+      for(const i of [0,4,1,2,3]){if(up.includes(i)||cur[i]>=z[i]||(i>0&&cur[i]>=cur[i-1]))continue;
+        const g=(z[i]-a[i])*t-(cur[i]-a[i]);if(g>gap){gap=g;best=i}}
+      if(best<0)break;cur[best]++;up.push(best);used++}
+    out.push({sets:cur.slice(0,4).map(v=>v*step),last:cur[4]*step})}
   return out}
 function status(id){const p=S.progs[id];if(!p||!p.test)return{t:'Test iniziale da fare',f:0};
-  if(p.done)return{t:'Obiettivo raggiunto',f:1};if(p.day>=18)return{t:'Test finale',f:1};
-  return{t:'Settimana '+(Math.floor(p.day/3)+1)+' · Giorno '+(p.day%3+1),f:p.day/18}}
+  if(p.done)return{t:'Obiettivo raggiunto',f:1};if(p.day>=ND(ex(id),p))return{t:'Test finale',f:1};
+  return{t:'Settimana '+(Math.floor(p.day/3)+1)+' · Giorno '+(p.day%3+1),f:p.day/ND(ex(id),p)}}
 const goalTxt=(e,p)=>e.k?(p&&p.goal?p.goal+' kg':'kg'):fmt(e,(p&&p.goal)||e.g);
 
 /* ---------------- viste ---------------- */
@@ -201,8 +212,8 @@ function vDetail(){
   const P=plan(e,p);
   const card=(x,i)=>{const done=i<p.day||p.done,cur=i===p.day&&!p.done;
     return`<article class="day${done?' done':''}${cur?' cur':''}">${done?`<span class="ok">${ICO_OK}</span>`:''}<div class="in"><div class="wk">Settimana ${Math.floor(i/3)+1}<br>Giorno ${i%3+1}</div>${x.kg?`<div class="kg">${x.kg} kg</div>`:''}<div class="sets">${x.sets.map(v=>`<span>${fmt(e,v)}</span>`).join('')}<b>${fmt(e,x.last)}+</b></div></div><button class="go" data-day="${i}">${done?'Rifai':'Inizia'}</button></article>`};
-  const fin=(()=>{const cur=p.day>=18&&!p.done,f=e.k?finalW(e,p):null;
-    return`<article class="day${p.done?' done':''}${cur?' cur':''}">${p.done?`<span class="ok">${ICO_OK}</span>`:''}<div class="in"><div class="wk">Test<br>finale</div><div class="sets"><b>${e.k?f.kg+' kg × '+f.r+'+':fmt(e,p.goal)}</b></div></div><button class="go" data-day="18">Inizia</button></article>`})();
+  const fin=(()=>{const cur=p.day>=ND(e,p)&&!p.done,f=e.k?finalW(e,p):null;
+    return`<article class="day${p.done?' done':''}${cur?' cur':''}">${p.done?`<span class="ok">${ICO_OK}</span>`:''}<div class="in"><div class="wk">Test<br>finale</div><div class="sets"><b>${e.k?f.kg+' kg × '+f.r+'+':fmt(e,p.goal)}</b></div></div><button class="go" data-day="${ND(e,p)}">Inizia</button></article>`})();
   return h+`<div class="days" id="days">${P.map(card).join('')}${fin}</div>
     <div class="arrows"><button data-act="dprev" aria-label="Giorno precedente">‹</button><button data-act="dnext" aria-label="Giorno successivo">›</button></div>
     <div class="card how"><b>Come si fa</b><br>${e.t}${e.k?'<br><span class="mut small">Prima fai 1-2 serie leggere di riscaldamento.</span>':''}<br><span class="mut small">Le serie scendono: la prima è la più alta. Nell'ultima, con il +, fai almeno quelle (di più se riesci). Recupero: ${S.rest} s, +15 s prima della penultima serie, +30 s prima dell'ultima.</span></div>`}
@@ -227,7 +238,7 @@ function vExStats(){const e=ex(detail),Lx=S.log.filter(l=>l.id===e.id).slice(-20
 
 function remIds(){return S.rem.ids.length?S.rem.ids:EX.filter(e=>S.progs[e.id]?.test).map(e=>e.id)}
 function remText(){const b=body(),nm=S.profile.name||'Ciao',ids=remIds();
-  let k=0;const parts=ids.map(id=>{const e=ex(id),p=S.progs[id];if(!p?.test||p.done)return e.n;if(p.day>=18)return e.n+' (test finale)';const d=plan(e,p)[p.day];k+=kcal(e,[...d.sets,d.last]).k;return e.n+(d.kg?' '+d.kg+' kg':'')+' '+[...d.sets.map(v=>fmt(e,v)),fmt(e,d.last)+'+'].join('-')});
+  let k=0;const parts=ids.map(id=>{const e=ex(id),p=S.progs[id];if(!p?.test||p.done)return e.n;if(p.day>=ND(e,p))return e.n+' (test finale)';const d=plan(e,p)[p.day];k+=kcal(e,[...d.sets,d.last]).k;return e.n+(d.kg?' '+d.kg+' kg':'')+' '+[...d.sets.map(v=>fmt(e,v)),fmt(e,d.last)+'+'].join('-')});
   return{title:'Allenamento: '+(ids.map(id=>ex(id).n).join(', ')||'Corpo Libero'),body:nm+', è ora di allenarti.'+(parts.length?' Oggi: '+parts.join('; ')+'.':'')+(k?' Stima: circa '+Math.round(k)+' kcal.':'')+(b?' Obiettivo giornaliero: circa '+b.tgt+' kcal.':'')}}
 function vRem(){const t=remText(),ids=remIds();
   return`<div class="card"><p style="margin-top:0">I promemoria vanno nel <b>Calendario</b> dell'iPhone: ti avvisa all'ora scelta anche con l'app chiusa.</p>
@@ -259,7 +270,7 @@ function beep(n=1){try{ac=ac||new (window.AudioContext||window.webkitAudioContex
   try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
 async function wake(on){try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
 function startRun(id,day,testOnly){
-  const e=ex(id),p=S.progs[id]||{goal:e.g},final=testOnly||day>=18;let list;
+  const e=ex(id),p=S.progs[id]||{goal:e.g},final=testOnly||day>=ND(e,p);let list;
   if(final&&e.k){const f=finalW(e,p);list=[{v:f.r,kg:f.kg,last:true}]}
   else if(final)list=[{v:testOnly?0:p.goal,last:true}];
   else{const d=plan(e,p)[day];list=[...d.sets.map(v=>({v,kg:d.kg})),{v:d.last,kg:d.kg,last:true}]}
